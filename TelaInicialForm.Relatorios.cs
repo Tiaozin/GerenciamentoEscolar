@@ -72,9 +72,9 @@ public partial class TelaInicialForm
         TemaIf.EstilizarBotao(btnRelProfessores, TemaIf.FundoCard, TemaIf.BordaCard, TemaIf.TextoSecundario);
         TemaIf.EstilizarBotao(btnRelDisciplinas, TemaIf.FundoCard, TemaIf.BordaCard, TemaIf.TextoSecundario);
 
-        btnRelAlunos.Click += (_, _) => CarregarPreviaAlunos();
-        btnRelProfessores.Click += (_, _) => CarregarPreviaProfessores();
-        btnRelDisciplinas.Click += (_, _) => CarregarPreviaDisciplinas();
+        btnRelAlunos.Click += (_, _) => SelecionarRelatorioAlunos();
+        btnRelProfessores.Click += (_, _) => SelecionarRelatorioProfessores();
+        btnRelDisciplinas.Click += (_, _) => SelecionarRelatorioDisciplinas();
 
         botoes.Controls.AddRange(new Control[] { btnRelAlunos, btnRelProfessores, btnRelDisciplinas });
 
@@ -112,6 +112,10 @@ public partial class TelaInicialForm
         TemaIf.EstilizarBotao(btnRelImprimir, TemaIf.FundoCard, TemaIf.BordaCard, TemaIf.TextoSecundario);
         TemaIf.EstilizarBotao(btnRelExportar, TemaIf.FundoCard, TemaIf.BordaCard, TemaIf.TextoSecundario);
 
+        btnRelGerar.Click += async (_, _) => await GerarRelatorioAsync();
+        btnRelImprimir.Click += (_, _) => ImprimirRelatorio();
+        btnRelExportar.Click += (_, _) => ExportarRelatorioCsv();
+
         linhaControles.Controls.AddRange(new Control[]
         {
             cmbFiltroDisciplina,
@@ -140,7 +144,7 @@ public partial class TelaInicialForm
         container.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         container.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        CarregarPreviaAlunos();
+        SelecionarRelatorioAlunos();
 
         container.Controls.Add(lblPreviaTitulo, 0, 0);
         container.Controls.Add(gradeRelatorio, 0, 1);
@@ -148,43 +152,42 @@ public partial class TelaInicialForm
         return container;
     }
 
-    private void CarregarPreviaAlunos()
+    private void SelecionarRelatorioAlunos()
     {
+        _relatorioAtual = "Alunos";
+        cmbFiltroDisciplina.Enabled = true;
         lblPreviaTitulo.Text = "Pré-visualização · Alunos matriculados";
         TemaIf.EstilizarBotao(btnRelAlunos, TemaIf.VerdeClaro, TemaIf.VerdeBorda, TemaIf.VerdeEscuro);
         TemaIf.EstilizarBotao(btnRelProfessores, TemaIf.FundoCard, TemaIf.BordaCard, TemaIf.TextoSecundario);
         TemaIf.EstilizarBotao(btnRelDisciplinas, TemaIf.FundoCard, TemaIf.BordaCard, TemaIf.TextoSecundario);
 
         gradeRelatorio.Columns.Clear();
-        gradeRelatorio.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Matrícula", FillWeight = 25 });
-        gradeRelatorio.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Aluno", FillWeight = 45 });
-        gradeRelatorio.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Disciplina", FillWeight = 30 });
-
+        gradeRelatorio.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Matrícula", FillWeight = 20 });
+        gradeRelatorio.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Aluno", FillWeight = 40 });
+        gradeRelatorio.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Disciplina", FillWeight = 40 });
         gradeRelatorio.Rows.Clear();
-        gradeRelatorio.Rows.Add("202601", "Ana Souza", "LP2");
-        gradeRelatorio.Rows.Add("202602", "Bruno Lima", "LP2");
-        gradeRelatorio.Rows.Add("202603", "Carla Alves", "LP2");
     }
 
-    private void CarregarPreviaProfessores()
+    private void SelecionarRelatorioProfessores()
     {
+        _relatorioAtual = "Professores";
+        cmbFiltroDisciplina.Enabled = true;
         lblPreviaTitulo.Text = "Pré-visualização · Professores por disciplina";
         TemaIf.EstilizarBotao(btnRelAlunos, TemaIf.FundoCard, TemaIf.BordaCard, TemaIf.TextoSecundario);
         TemaIf.EstilizarBotao(btnRelProfessores, TemaIf.VerdeClaro, TemaIf.VerdeBorda, TemaIf.VerdeEscuro);
         TemaIf.EstilizarBotao(btnRelDisciplinas, TemaIf.FundoCard, TemaIf.BordaCard, TemaIf.TextoSecundario);
 
         gradeRelatorio.Columns.Clear();
-        gradeRelatorio.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "ID funcional", FillWeight = 25 });
-        gradeRelatorio.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Professor", FillWeight = 45 });
-        gradeRelatorio.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Disciplina", FillWeight = 30 });
-
+        gradeRelatorio.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "ID funcional", FillWeight = 20 });
+        gradeRelatorio.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Professor", FillWeight = 40 });
+        gradeRelatorio.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Disciplina", FillWeight = 40 });
         gradeRelatorio.Rows.Clear();
-        gradeRelatorio.Rows.Add("P-104", "André Luyde", "LP2");
-        gradeRelatorio.Rows.Add("P-118", "Lúcia Melo", "BD1");
     }
 
-    private void CarregarPreviaDisciplinas()
+    private void SelecionarRelatorioDisciplinas()
     {
+        _relatorioAtual = "Disciplinas";
+        cmbFiltroDisciplina.Enabled = false;
         lblPreviaTitulo.Text = "Pré-visualização · Disciplinas: código e carga horária";
         TemaIf.EstilizarBotao(btnRelAlunos, TemaIf.FundoCard, TemaIf.BordaCard, TemaIf.TextoSecundario);
         TemaIf.EstilizarBotao(btnRelProfessores, TemaIf.FundoCard, TemaIf.BordaCard, TemaIf.TextoSecundario);
@@ -194,10 +197,6 @@ public partial class TelaInicialForm
         gradeRelatorio.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Código", FillWeight = 20 });
         gradeRelatorio.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Disciplina", FillWeight = 50 });
         gradeRelatorio.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Carga horária", FillWeight = 30 });
-
         gradeRelatorio.Rows.Clear();
-        gradeRelatorio.Rows.Add("LP2", "Linguagem de Programação II", "80 h");
-        gradeRelatorio.Rows.Add("BD1", "Banco de Dados", "60 h");
-        gradeRelatorio.Rows.Add("POO", "Programação OO", "80 h");
     }
 }

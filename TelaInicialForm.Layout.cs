@@ -147,5 +147,8 @@ public partial class TelaInicialForm
 
         pnlConteudo.Controls.Add(view);
         pnlConteudo.ResumeLayout();
+
+        if (aba == AbaAtual.Matriculas)
+            _ = CarregarCombosAsync();
     }
 }

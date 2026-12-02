@@ -1,15 +1,20 @@
 using MySql.Data.MySqlClient;
 using System.Data;
+using System.Drawing.Printing;
+using System.Text;
+
 namespace GerenciamentoEscolar;
 
 public partial class TelaInicialForm : Form
 {
-    private int idAlunoSelecionado; // usa quando seleciona linha
-    private int idProfessorSelecionado; // usa quando seleciona linha
-    private int idDisciplinaSelecionada; // usa quando seleciona linha
+    private int idAlunoSelecionado;
+    private int idProfessorSelecionado;
+    private int idDisciplinaSelecionada;
+    private string _relatorioAtual = "Alunos";
+
     private const string ConnectionString =
-    "Server=localhost;Port=3306;Database=gerenciamentoescolar;" +
-    "User ID=app_inscricoes;Password=root;";
+        "Server=localhost;Port=3306;Database=gerenciamentoescolar;" +
+        "User ID=app_inscricoes;Password=root;";
 
     public TelaInicialForm()
     {
@@ -17,29 +22,11 @@ public partial class TelaInicialForm : Form
         ConfigurarNavegacao();
         SelecionarAba(AbaAtual.Inicio);
         Shown += async (_, _) => await CarregarInicio();
-        // TestarConexaoAsync();
         ConectarEventos();
-    }
-
-    private async Task TestarConexaoAsync()
-    {
-        try
-        {
-            using var conexao = new MySqlConnection(ConnectionString);
-            await conexao.OpenAsync();
-            MessageBox.Show("Conexão estabelecida com sucesso.");
-        }
-        catch (MySqlException ex)
-        {
-            MessageBox.Show($"Falha na conexão: {ex.Message}");
-        }
     }
 
     private void ConectarEventos()
     {
-        btnAlunoSalvar.Click += async (_, _) => await InserirAsync("Aluno");
-        btnProfSalvar.Click += async (_, _) => await InserirAsync("Professor");
-        btnDiscSalvar.Click += async (_, _) => await InserirAsync("Disciplina");
         cmbDisciplinaSelecionada.SelectedIndexChanged += async (_, _) => await CarregarVinculosDisciplinaAsync();
         btnIncluirAluno.Click += async (_, _) => await IncluirAlunoAsync();
         btnIncluirProfessor.Click += async (_, _) => await IncluirProfessorAsync();
@@ -49,6 +36,33 @@ public partial class TelaInicialForm : Form
         gradeAlunos.CellClick += (_, e) => SelecionarRegistro("Aluno", gradeAlunos, e);
         gradeProfessores.CellClick += (_, e) => SelecionarRegistro("Professor", gradeProfessores, e);
         gradeDisciplinas.CellClick += (_, e) => SelecionarRegistro("Disciplina", gradeDisciplinas, e);
+        btnAlunoExcluir.Click += async (_, _) => await ExcluirAsync("Aluno");
+        btnProfExcluir.Click += async (_, _) => await ExcluirAsync("Professor");
+        btnDiscExcluir.Click += async (_, _) => await ExcluirAsync("Disciplina");
+
+        btnAlunoSalvar.Click += async (_, _) =>
+        {
+            if (idAlunoSelecionado > 0)
+                await AtualizarAsync("Aluno");
+            else
+                await InserirAsync("Aluno");
+        };
+
+        btnProfSalvar.Click += async (_, _) =>
+        {
+            if (idProfessorSelecionado > 0)
+                await AtualizarAsync("Professor");
+            else
+                await InserirAsync("Professor");
+        };
+
+        btnDiscSalvar.Click += async (_, _) =>
+        {
+            if (idDisciplinaSelecionada > 0)
+                await AtualizarAsync("Disciplina");
+            else
+                await InserirAsync("Disciplina");
+        };
     }
 
     private async Task CarregarInicio()
@@ -86,10 +100,10 @@ public partial class TelaInicialForm : Form
         if (carregar == "Alunos")
         {
             const string sql = """
-        SELECT IdAluno, Matricula, Nome, DataNascimento, Email
-        FROM Aluno
-        ORDER BY IdAluno;
-        """;
+            SELECT IdAluno, Matricula, Nome, DataNascimento, Email
+            FROM Aluno
+            ORDER BY IdAluno;
+            """;
 
             try
             {
@@ -99,7 +113,7 @@ public partial class TelaInicialForm : Form
                 using var comando = new MySqlCommand(sql, conexao);
                 using var leitor = await comando.ExecuteReaderAsync();
 
-                var tabela = new System.Data.DataTable();
+                var tabela = new DataTable();
                 tabela.Load(leitor);
 
                 gradeAlunos.AutoGenerateColumns = true;
@@ -113,10 +127,10 @@ public partial class TelaInicialForm : Form
         else if (carregar == "Professores")
         {
             const string sql = """
-        SELECT IdProfessor, IdentificacaoFuncional, Nome, Email, AreaAtuacao
-        FROM Professor
-        ORDER BY IdProfessor;
-        """;
+            SELECT IdProfessor, IdentificacaoFuncional, Nome, Email, AreaAtuacao
+            FROM Professor
+            ORDER BY IdProfessor;
+            """;
 
             try
             {
@@ -126,7 +140,7 @@ public partial class TelaInicialForm : Form
                 using var comando = new MySqlCommand(sql, conexao);
                 using var leitor = await comando.ExecuteReaderAsync();
 
-                var tabela = new System.Data.DataTable();
+                var tabela = new DataTable();
                 tabela.Load(leitor);
 
                 gradeProfessores.AutoGenerateColumns = true;
@@ -140,10 +154,10 @@ public partial class TelaInicialForm : Form
         else if (carregar == "Disciplinas")
         {
             const string sql = """
-        SELECT IdDisciplina, Codigo, Nome, CargaHoraria
-        FROM Disciplina
-        ORDER BY IdDisciplina;
-        """;
+            SELECT IdDisciplina, Codigo, Nome, CargaHoraria
+            FROM Disciplina
+            ORDER BY IdDisciplina;
+            """;
 
             try
             {
@@ -153,7 +167,7 @@ public partial class TelaInicialForm : Form
                 using var comando = new MySqlCommand(sql, conexao);
                 using var leitor = await comando.ExecuteReaderAsync();
 
-                var tabela = new System.Data.DataTable();
+                var tabela = new DataTable();
                 tabela.Load(leitor);
 
                 gradeDisciplinas.AutoGenerateColumns = true;
@@ -161,14 +175,21 @@ public partial class TelaInicialForm : Form
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Erro ao carregar professores: {ex.Message}", "Erro", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show($"Erro ao carregar disciplinas: {ex.Message}", "Erro", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
         else
+        {
             MessageBox.Show("Erro ao carregar dados...");
+        }
     }
+
     private void PrepararNovo(string tipo)
     {
+        idAlunoSelecionado = 0;
+        idDisciplinaSelecionada = 0;
+        idProfessorSelecionado = 0;
+
         if (tipo == "Aluno")
         {
             txtAlunoNome.Clear();
@@ -201,7 +222,6 @@ public partial class TelaInicialForm : Form
             btnDiscExcluir.Enabled = false;
             txtDiscCodigo.Focus();
         }
-
     }
 
     private async Task InserirAsync(string inserir)
@@ -214,9 +234,9 @@ public partial class TelaInicialForm : Form
             string email = txtAlunoEmail.Text.Trim();
 
             const string sql = """
-        INSERT INTO Aluno (Matricula, Nome, DataNascimento, Email)
-        VALUES (@Matricula, @Nome, @DataNascimento, @Email);
-        """;
+            INSERT INTO Aluno (Matricula, Nome, DataNascimento, Email)
+            VALUES (@Matricula, @Nome, @DataNascimento, @Email);
+            """;
 
             try
             {
@@ -231,8 +251,11 @@ public partial class TelaInicialForm : Form
 
                 await comando.ExecuteNonQueryAsync();
                 await CarregarAsync("Alunos");
-
                 PrepararNovo("Aluno");
+            }
+            catch (MySqlException ex) when (ex.Number == 1062)
+            {
+                MessageBox.Show("Já existe um aluno cadastrado com essa matrícula.");
             }
             catch (Exception ex)
             {
@@ -247,9 +270,9 @@ public partial class TelaInicialForm : Form
             string areaAtuacao = txtProfArea.Text.Trim();
 
             const string sql = """
-        INSERT INTO Professor (IdentificacaoFuncional, Nome, Email, AreaAtuacao)
-        VALUES (@IdentificacaoFuncional, @Nome, @Email, @AreaAtuacao);
-        """;
+            INSERT INTO Professor (IdentificacaoFuncional, Nome, Email, AreaAtuacao)
+            VALUES (@IdentificacaoFuncional, @Nome, @Email, @AreaAtuacao);
+            """;
 
             try
             {
@@ -264,9 +287,11 @@ public partial class TelaInicialForm : Form
 
                 await comando.ExecuteNonQueryAsync();
                 await CarregarAsync("Professores");
-
                 PrepararNovo("Professor");
-
+            }
+            catch (MySqlException ex) when (ex.Number == 1062)
+            {
+                MessageBox.Show("Já existe um professor cadastrado com essa identificação funcional.");
             }
             catch (Exception ex)
             {
@@ -287,9 +312,9 @@ public partial class TelaInicialForm : Form
             }
 
             const string sql = """
-        INSERT INTO Disciplina (Codigo, Nome, CargaHoraria)
-        VALUES (@Codigo, @Nome, @CargaHoraria);
-        """;
+            INSERT INTO Disciplina (Codigo, Nome, CargaHoraria)
+            VALUES (@Codigo, @Nome, @CargaHoraria);
+            """;
 
             try
             {
@@ -303,8 +328,11 @@ public partial class TelaInicialForm : Form
 
                 await comando.ExecuteNonQueryAsync();
                 await CarregarAsync("Disciplinas");
-
                 PrepararNovo("Disciplina");
+            }
+            catch (MySqlException ex) when (ex.Number == 1062)
+            {
+                MessageBox.Show("Já existe uma disciplina cadastrada com esse código.");
             }
             catch (Exception ex)
             {
@@ -336,6 +364,7 @@ public partial class TelaInicialForm : Form
                         leitorDisc["Nome"].ToString() ?? ""));
                 }
             }
+
             if (cmbDisciplinaSelecionada.Items.Count > 0)
                 cmbDisciplinaSelecionada.SelectedIndex = 0;
 
@@ -370,13 +399,13 @@ public partial class TelaInicialForm : Form
                 }
             }
             cmbSelecionarProfessor.SelectedIndex = 0;
+
+            await CarregarFiltroDisciplinasRelatorioAsync();
         }
         catch (Exception ex)
         {
             MessageBox.Show($"Erro ao carregar dados da matrícula: {ex.Message}");
         }
-
-        await CarregarVinculosDisciplinaAsync();
     }
 
     private async Task CarregarVinculosDisciplinaAsync()
@@ -420,11 +449,13 @@ public partial class TelaInicialForm : Form
                     int idAluno = Convert.ToInt32(leitor["IdAluno"]);
                     string matricula = leitor["Matricula"].ToString() ?? "";
                     string nome = leitor["Nome"].ToString() ?? "";
+                    var chaveAluno = new { IdAluno = idAluno, IdDisciplina = disciplina.IdDisciplina };
 
                     _fluxoAlunosMatriculados.Controls.Add(CriarLinhaVinculo(
                         $"{nome} · {matricula}",
-                        new { IdAluno = idAluno, IdDisciplina = disciplina.IdDisciplina },
-                        _fluxoAlunosMatriculados));
+                        chaveAluno,
+                        _fluxoAlunosMatriculados,
+                        () => RemoverVinculoAsync("MatriculaAluno", chaveAluno)));
                 }
             }
 
@@ -437,11 +468,13 @@ public partial class TelaInicialForm : Form
                     int idProfessor = Convert.ToInt32(leitor["IdProfessor"]);
                     string idFuncional = leitor["IdentificacaoFuncional"].ToString() ?? "";
                     string nome = leitor["Nome"].ToString() ?? "";
+                    var chaveProf = new { IdProfessor = idProfessor, IdDisciplina = disciplina.IdDisciplina };
 
                     _fluxoProfessoresVinculados.Controls.Add(CriarLinhaVinculo(
                         $"{nome} · {idFuncional}",
-                        new { IdProfessor = idProfessor, IdDisciplina = disciplina.IdDisciplina },
-                        _fluxoProfessoresVinculados));
+                        chaveProf,
+                        _fluxoProfessoresVinculados,
+                        () => RemoverVinculoAsync("VinculoProfessor", chaveProf)));
                 }
             }
         }
@@ -573,4 +606,576 @@ public partial class TelaInicialForm : Form
         }
     }
 
+    private async Task ExcluirAsync(string excluir)
+    {
+        if (excluir == "Aluno")
+        {
+            if (idAlunoSelecionado <= 0)
+            {
+                MessageBox.Show("Selecione um aluno na grade para excluir.");
+                return;
+            }
+
+            var confirmar = MessageBox.Show(
+                "Deseja realmente excluir este aluno?",
+                "Confirmar exclusão",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question);
+
+            if (confirmar != DialogResult.Yes)
+                return;
+
+            const string sql = "DELETE FROM Aluno WHERE IdAluno = @IdAluno;";
+
+            try
+            {
+                using var conexao = new MySqlConnection(ConnectionString);
+                await conexao.OpenAsync();
+
+                using var comando = new MySqlCommand(sql, conexao);
+                comando.Parameters.AddWithValue("@IdAluno", idAlunoSelecionado);
+
+                await comando.ExecuteNonQueryAsync();
+
+                await CarregarAsync("Alunos");
+                PrepararNovo("Aluno");
+            }
+            catch (Exception ex)
+            {
+                if (ex.Message.Contains("foreign key constraint fails", StringComparison.OrdinalIgnoreCase))
+                    MessageBox.Show("Não é possível excluir: o aluno está matriculado em uma disciplina.");
+                else
+                    MessageBox.Show($"Erro ao excluir aluno: {ex.Message}");
+            }
+        }
+        else if (excluir == "Professor")
+        {
+            if (idProfessorSelecionado <= 0)
+            {
+                MessageBox.Show("Selecione um professor na grade para excluir.");
+                return;
+            }
+
+            var confirmar = MessageBox.Show(
+                "Deseja realmente excluir este professor?",
+                "Confirmar exclusão",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question);
+
+            if (confirmar != DialogResult.Yes)
+                return;
+
+            const string sql = "DELETE FROM Professor WHERE IdProfessor = @IdProfessor;";
+
+            try
+            {
+                using var conexao = new MySqlConnection(ConnectionString);
+                await conexao.OpenAsync();
+
+                using var comando = new MySqlCommand(sql, conexao);
+                comando.Parameters.AddWithValue("@IdProfessor", idProfessorSelecionado);
+
+                await comando.ExecuteNonQueryAsync();
+
+                await CarregarAsync("Professores");
+                PrepararNovo("Professor");
+            }
+            catch (Exception ex)
+            {
+                if (ex.Message.Contains("foreign key constraint fails", StringComparison.OrdinalIgnoreCase))
+                    MessageBox.Show("Não é possível excluir: o professor está vinculado a uma disciplina.");
+                else
+                    MessageBox.Show($"Erro ao excluir professor: {ex.Message}");
+            }
+        }
+        else if (excluir == "Disciplina")
+        {
+            if (idDisciplinaSelecionada <= 0)
+            {
+                MessageBox.Show("Selecione uma disciplina na grade para excluir.");
+                return;
+            }
+
+            var confirmar = MessageBox.Show(
+                "Deseja realmente excluir esta disciplina?",
+                "Confirmar exclusão",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question);
+
+            if (confirmar != DialogResult.Yes)
+                return;
+
+            const string sql = "DELETE FROM Disciplina WHERE IdDisciplina = @IdDisciplina;";
+
+            try
+            {
+                using var conexao = new MySqlConnection(ConnectionString);
+                await conexao.OpenAsync();
+
+                using var comando = new MySqlCommand(sql, conexao);
+                comando.Parameters.AddWithValue("@IdDisciplina", idDisciplinaSelecionada);
+
+                await comando.ExecuteNonQueryAsync();
+
+                await CarregarAsync("Disciplinas");
+                PrepararNovo("Disciplina");
+            }
+            catch (Exception ex)
+            {
+                if (ex.Message.Contains("foreign key constraint fails", StringComparison.OrdinalIgnoreCase))
+                    MessageBox.Show("Não é possível excluir: a disciplina possui alunos matriculados ou professores vinculados.");
+                else
+                    MessageBox.Show($"Erro ao excluir disciplina: {ex.Message}");
+            }
+        }
+    }
+
+    private async Task RemoverVinculoAsync(string tipo, object? dados)
+    {
+        if (dados is null)
+            return;
+
+        var propIdDisciplina = dados.GetType().GetProperty("IdDisciplina");
+        if (propIdDisciplina is null)
+            return;
+
+        int idDisciplina = Convert.ToInt32(propIdDisciplina.GetValue(dados));
+
+        if (tipo == "MatriculaAluno")
+        {
+            var propIdAluno = dados.GetType().GetProperty("IdAluno");
+            if (propIdAluno is null)
+                return;
+
+            int idAluno = Convert.ToInt32(propIdAluno.GetValue(dados));
+
+            var confirmar = MessageBox.Show(
+                "Deseja remover este aluno da disciplina?",
+                "Confirmar remoção",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question);
+
+            if (confirmar != DialogResult.Yes)
+                return;
+
+            const string sql = "DELETE FROM MatriculaAluno WHERE IdAluno = @IdAluno AND IdDisciplina = @IdDisciplina;";
+
+            try
+            {
+                using var conexao = new MySqlConnection(ConnectionString);
+                await conexao.OpenAsync();
+
+                using var comando = new MySqlCommand(sql, conexao);
+                comando.Parameters.AddWithValue("@IdAluno", idAluno);
+                comando.Parameters.AddWithValue("@IdDisciplina", idDisciplina);
+
+                await comando.ExecuteNonQueryAsync();
+                await CarregarVinculosDisciplinaAsync();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Erro ao remover aluno da disciplina: {ex.Message}");
+            }
+        }
+        else if (tipo == "VinculoProfessor")
+        {
+            var propIdProfessor = dados.GetType().GetProperty("IdProfessor");
+            if (propIdProfessor is null)
+                return;
+
+            int idProfessor = Convert.ToInt32(propIdProfessor.GetValue(dados));
+
+            var confirmar = MessageBox.Show(
+                "Deseja remover este professor da disciplina?",
+                "Confirmar remoção",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question);
+
+            if (confirmar != DialogResult.Yes)
+                return;
+
+            const string sql = "DELETE FROM VinculoProfessor WHERE IdProfessor = @IdProfessor AND IdDisciplina = @IdDisciplina;";
+
+            try
+            {
+                using var conexao = new MySqlConnection(ConnectionString);
+                await conexao.OpenAsync();
+
+                using var comando = new MySqlCommand(sql, conexao);
+                comando.Parameters.AddWithValue("@IdProfessor", idProfessor);
+                comando.Parameters.AddWithValue("@IdDisciplina", idDisciplina);
+
+                await comando.ExecuteNonQueryAsync();
+                await CarregarVinculosDisciplinaAsync();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Erro ao remover professor da disciplina: {ex.Message}");
+            }
+        }
+    }
+
+    private async Task AtualizarAsync(string tipo)
+    {
+        if (tipo == "Aluno")
+        {
+            if (idAlunoSelecionado <= 0)
+                return;
+
+            string matricula = txtAlunoMatricula.Text.Trim();
+            string nome = txtAlunoNome.Text.Trim();
+            DateTime dataNascimento = dtpAlunoNascimento.Value.Date;
+            string email = txtAlunoEmail.Text.Trim();
+
+            const string sql = """
+            UPDATE Aluno
+            SET Matricula = @Matricula,
+                Nome = @Nome,
+                DataNascimento = @DataNascimento,
+                Email = @Email
+            WHERE IdAluno = @IdAluno;
+            """;
+
+            try
+            {
+                using var conexao = new MySqlConnection(ConnectionString);
+                await conexao.OpenAsync();
+
+                using var comando = new MySqlCommand(sql, conexao);
+                comando.Parameters.AddWithValue("@Matricula", matricula);
+                comando.Parameters.AddWithValue("@Nome", nome);
+                comando.Parameters.Add("@DataNascimento", MySqlDbType.Date).Value = dataNascimento;
+                comando.Parameters.AddWithValue("@Email", email);
+                comando.Parameters.AddWithValue("@IdAluno", idAlunoSelecionado);
+
+                await comando.ExecuteNonQueryAsync();
+                await CarregarAsync("Alunos");
+                PrepararNovo("Aluno");
+            }
+            catch (MySqlException ex) when (ex.Number == 1062)
+            {
+                MessageBox.Show("Já existe um aluno cadastrado com essa matrícula.");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Erro ao atualizar aluno: {ex.Message}");
+            }
+        }
+        else if (tipo == "Professor")
+        {
+            if (idProfessorSelecionado <= 0)
+                return;
+
+            string idFuncional = txtProfId.Text.Trim();
+            string nome = txtProfNome.Text.Trim();
+            string email = txtProfEmail.Text.Trim();
+            string areaAtuacao = txtProfArea.Text.Trim();
+
+            const string sql = """
+            UPDATE Professor
+            SET IdentificacaoFuncional = @IdentificacaoFuncional,
+                Nome = @Nome,
+                Email = @Email,
+                AreaAtuacao = @AreaAtuacao
+            WHERE IdProfessor = @IdProfessor;
+            """;
+
+            try
+            {
+                using var conexao = new MySqlConnection(ConnectionString);
+                await conexao.OpenAsync();
+
+                using var comando = new MySqlCommand(sql, conexao);
+                comando.Parameters.AddWithValue("@IdentificacaoFuncional", idFuncional);
+                comando.Parameters.AddWithValue("@Nome", nome);
+                comando.Parameters.AddWithValue("@Email", email);
+                comando.Parameters.AddWithValue("@AreaAtuacao", areaAtuacao);
+                comando.Parameters.AddWithValue("@IdProfessor", idProfessorSelecionado);
+
+                await comando.ExecuteNonQueryAsync();
+                await CarregarAsync("Professores");
+                PrepararNovo("Professor");
+            }
+            catch (MySqlException ex) when (ex.Number == 1062)
+            {
+                MessageBox.Show("Já existe um professor cadastrado com essa identificação funcional.");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Erro ao atualizar professor: {ex.Message}");
+            }
+        }
+        else if (tipo == "Disciplina")
+        {
+            if (idDisciplinaSelecionada <= 0)
+                return;
+
+            string codigo = txtDiscCodigo.Text.Trim();
+            string nome = txtDiscNome.Text.Trim();
+            string cargaTexto = txtDiscCargaHoraria.Text.Trim();
+
+            if (!int.TryParse(cargaTexto, out int cargaHoraria) || cargaHoraria <= 0)
+            {
+                MessageBox.Show("Informe uma carga horária válida (número maior que zero).");
+                txtDiscCargaHoraria.Focus();
+                return;
+            }
+
+            const string sql = """
+            UPDATE Disciplina
+            SET Codigo = @Codigo,
+                Nome = @Nome,
+                CargaHoraria = @CargaHoraria
+            WHERE IdDisciplina = @IdDisciplina;
+            """;
+
+            try
+            {
+                using var conexao = new MySqlConnection(ConnectionString);
+                await conexao.OpenAsync();
+
+                using var comando = new MySqlCommand(sql, conexao);
+                comando.Parameters.AddWithValue("@Codigo", codigo);
+                comando.Parameters.AddWithValue("@Nome", nome);
+                comando.Parameters.AddWithValue("@CargaHoraria", cargaHoraria);
+                comando.Parameters.AddWithValue("@IdDisciplina", idDisciplinaSelecionada);
+
+                await comando.ExecuteNonQueryAsync();
+                await CarregarAsync("Disciplinas");
+                PrepararNovo("Disciplina");
+            }
+            catch (MySqlException ex) when (ex.Number == 1062)
+            {
+                MessageBox.Show("Já existe uma disciplina cadastrada com esse código.");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Erro ao atualizar disciplina: {ex.Message}");
+            }
+        }
+    }
+
+    private async Task CarregarFiltroDisciplinasRelatorioAsync()
+    {
+        const string sql = "SELECT IdDisciplina, Codigo, Nome FROM Disciplina ORDER BY Nome;";
+
+        try
+        {
+            using var conexao = new MySqlConnection(ConnectionString);
+            await conexao.OpenAsync();
+
+            cmbFiltroDisciplina.Items.Clear();
+            cmbFiltroDisciplina.Items.Add(new ItemDisciplina(0, "TODAS", "Todas as disciplinas"));
+
+            using var comando = new MySqlCommand(sql, conexao);
+            using var leitor = await comando.ExecuteReaderAsync();
+
+            while (await leitor.ReadAsync())
+            {
+                cmbFiltroDisciplina.Items.Add(new ItemDisciplina(
+                    Convert.ToInt32(leitor["IdDisciplina"]),
+                    leitor["Codigo"].ToString() ?? "",
+                    leitor["Nome"].ToString() ?? ""));
+            }
+
+            cmbFiltroDisciplina.SelectedIndex = 0;
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Erro ao carregar disciplinas do filtro: {ex.Message}");
+        }
+    }
+
+    private async Task GerarRelatorioAsync()
+    {
+        int idDisciplina = cmbFiltroDisciplina.SelectedItem is ItemDisciplina disc
+            ? disc.IdDisciplina
+            : 0;
+
+        try
+        {
+            using var conexao = new MySqlConnection(ConnectionString);
+            await conexao.OpenAsync();
+
+            if (_relatorioAtual == "Alunos")
+            {
+                const string sql = """
+                SELECT a.Matricula, a.Nome AS Aluno, d.Codigo, d.Nome AS Disciplina
+                FROM MatriculaAluno m
+                INNER JOIN Aluno a ON a.IdAluno = m.IdAluno
+                INNER JOIN Disciplina d ON d.IdDisciplina = m.IdDisciplina
+                WHERE (@IdDisciplina = 0 OR d.IdDisciplina = @IdDisciplina)
+                ORDER BY d.Nome, a.Nome;
+                """;
+
+                using var comando = new MySqlCommand(sql, conexao);
+                comando.Parameters.AddWithValue("@IdDisciplina", idDisciplina);
+
+                using var leitor = await comando.ExecuteReaderAsync();
+                gradeRelatorio.Rows.Clear();
+                while (await leitor.ReadAsync())
+                {
+                    gradeRelatorio.Rows.Add(
+                        leitor["Matricula"].ToString() ?? "",
+                        leitor["Aluno"].ToString() ?? "",
+                        $"{leitor["Disciplina"]} ({leitor["Codigo"]})");
+                }
+            }
+            else if (_relatorioAtual == "Professores")
+            {
+                const string sql = """
+                SELECT p.IdentificacaoFuncional, p.Nome AS Professor, d.Codigo, d.Nome AS Disciplina
+                FROM VinculoProfessor v
+                INNER JOIN Professor p ON p.IdProfessor = v.IdProfessor
+                INNER JOIN Disciplina d ON d.IdDisciplina = v.IdDisciplina
+                WHERE (@IdDisciplina = 0 OR d.IdDisciplina = @IdDisciplina)
+                ORDER BY d.Nome, p.Nome;
+                """;
+
+                using var comando = new MySqlCommand(sql, conexao);
+                comando.Parameters.AddWithValue("@IdDisciplina", idDisciplina);
+
+                using var leitor = await comando.ExecuteReaderAsync();
+                gradeRelatorio.Rows.Clear();
+                while (await leitor.ReadAsync())
+                {
+                    gradeRelatorio.Rows.Add(
+                        leitor["IdentificacaoFuncional"].ToString() ?? "",
+                        leitor["Professor"].ToString() ?? "",
+                        $"{leitor["Disciplina"]} ({leitor["Codigo"]})");
+                }
+            }
+            else if (_relatorioAtual == "Disciplinas")
+            {
+                const string sql = """
+                SELECT Codigo, Nome, CargaHoraria
+                FROM Disciplina
+                ORDER BY Nome;
+                """;
+
+                using var comando = new MySqlCommand(sql, conexao);
+                using var leitor = await comando.ExecuteReaderAsync();
+                gradeRelatorio.Rows.Clear();
+                while (await leitor.ReadAsync())
+                {
+                    gradeRelatorio.Rows.Add(
+                        leitor["Codigo"].ToString() ?? "",
+                        leitor["Nome"].ToString() ?? "",
+                        $"{leitor["CargaHoraria"]} h");
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Erro ao gerar relatório: {ex.Message}");
+        }
+    }
+
+    private void ExportarRelatorioCsv()
+    {
+        if (gradeRelatorio.Rows.Count == 0)
+        {
+            MessageBox.Show("Gere um relatório antes de exportar.");
+            return;
+        }
+
+        using var dialog = new SaveFileDialog
+        {
+            Filter = "Arquivo CSV (*.csv)|*.csv",
+            FileName = $"relatorio_{_relatorioAtual.ToLower()}.csv"
+        };
+
+        if (dialog.ShowDialog() != DialogResult.OK)
+            return;
+
+        try
+        {
+            var linhas = new List<string>();
+
+            var cabecalho = gradeRelatorio.Columns
+                .Cast<DataGridViewColumn>()
+                .Where(c => c.Visible)
+                .Select(c => $"\"{c.HeaderText.Replace("\"", "\"\"")}\"");
+            linhas.Add(string.Join(";", cabecalho));
+
+            foreach (DataGridViewRow row in gradeRelatorio.Rows)
+            {
+                if (row.IsNewRow) continue;
+
+                var valores = gradeRelatorio.Columns
+                    .Cast<DataGridViewColumn>()
+                    .Where(c => c.Visible)
+                    .Select(c =>
+                    {
+                        string texto = row.Cells[c.Index].Value?.ToString() ?? "";
+                        return $"\"{texto.Replace("\"", "\"\"")}\"";
+                    });
+
+                linhas.Add(string.Join(";", valores));
+            }
+
+            File.WriteAllLines(dialog.FileName, linhas, new UTF8Encoding(true));
+            MessageBox.Show("Relatório exportado com sucesso.");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Erro ao exportar relatório: {ex.Message}");
+        }
+    }
+
+    private void ImprimirRelatorio()
+    {
+        if (gradeRelatorio.Rows.Count == 0)
+        {
+            MessageBox.Show("Gere um relatório antes de imprimir.");
+            return;
+        }
+
+        int linhaAtual = 0;
+        var doc = new PrintDocument();
+
+        doc.BeginPrint += (_, _) => linhaAtual = 0;
+
+        doc.PrintPage += (_, e) =>
+        {
+            using var fonteTitulo = new Font("Segoe UI", 13F, FontStyle.Bold);
+            using var fonteTexto = new Font("Segoe UI", 9F);
+
+            float y = e.MarginBounds.Top;
+            e.Graphics?.DrawString(lblPreviaTitulo.Text, fonteTitulo, Brushes.Black, e.MarginBounds.Left, y);
+            y += 32;
+
+            while (linhaAtual < gradeRelatorio.Rows.Count)
+            {
+                var row = gradeRelatorio.Rows[linhaAtual];
+                if (row.IsNewRow)
+                {
+                    linhaAtual++;
+                    continue;
+                }
+
+                var partes = new List<string>();
+                foreach (DataGridViewColumn col in gradeRelatorio.Columns)
+                {
+                    if (!col.Visible) continue;
+                    partes.Add($"{col.HeaderText}: {row.Cells[col.Index].Value}");
+                }
+
+                e.Graphics?.DrawString(string.Join(" | ", partes), fonteTexto, Brushes.Black, e.MarginBounds.Left, y);
+                y += 22;
+                linhaAtual++;
+
+                if (y + 22 > e.MarginBounds.Bottom)
+                {
+                    e.HasMorePages = true;
+                    return;
+                }
+            }
+
+            e.HasMorePages = false;
+        };
+
+        using var preview = new PrintPreviewDialog { Document = doc };
+        preview.ShowDialog();
+    }
 }

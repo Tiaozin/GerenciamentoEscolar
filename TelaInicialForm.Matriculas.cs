@@ -175,7 +175,11 @@ public partial class TelaInicialForm
         return box;
     }
 
-    private static Panel CriarLinhaVinculo(string descricao, object chaveVinculo, FlowLayoutPanel containerPai)
+    private static Panel CriarLinhaVinculo(
+        string descricao,
+        object chaveVinculo,
+        FlowLayoutPanel containerPai,
+        Func<Task>? aoRemover = null)
     {
         var linha = new Panel
         {
@@ -206,12 +210,12 @@ public partial class TelaInicialForm
             Location = new Point(256, 8)
         };
 
+        if (aoRemover is not null)
+            lblRemover.Click += async (_, _) => await aoRemover();
+
         linha.Controls.Add(lblTexto);
         linha.Controls.Add(lblRemover);
 
         return linha;
     }
-    
-    
-
 }

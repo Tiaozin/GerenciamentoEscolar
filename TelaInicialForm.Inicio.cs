@@ -132,7 +132,6 @@ public partial class TelaInicialForm
         ConfigurarAtalho(btnNovaDisciplina, () => SelecionarAba(AbaAtual.Disciplinas));
         ConfigurarAtalho(btnGerenciarMatriculas, () => SelecionarAba(AbaAtual.Matriculas));
         ConfigurarAtalho(btnEmitirRelatorio, () => SelecionarAba(AbaAtual.Relatorios));
-        _ = CarregarCombosAsync();
         gradeBotoes.Controls.Add(btnNovoAluno, 0, 0);
         gradeBotoes.Controls.Add(btnNovoProfessor, 1, 0);
         gradeBotoes.Controls.Add(btnNovaDisciplina, 2, 0);
