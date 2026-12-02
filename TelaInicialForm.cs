@@ -1,8 +1,12 @@
 using MySql.Data.MySqlClient;
+using System.Data;
 namespace GerenciamentoEscolar;
 
 public partial class TelaInicialForm : Form
 {
+    private int idAlunoSelecionado; // usa quando seleciona linha
+    private int idProfessorSelecionado; // usa quando seleciona linha
+    private int idDisciplinaSelecionada; // usa quando seleciona linha
     private const string ConnectionString =
     "Server=localhost;Port=3306;Database=gerenciamentoescolar;" +
     "User ID=app_inscricoes;Password=root;";
@@ -33,12 +37,18 @@ public partial class TelaInicialForm : Form
 
     private void ConectarEventos()
     {
-        btnAlunoSalvar.Click += async (_, _) => await InserirAlunoAsync();
-        btnProfSalvar.Click += async (_, _) => await InserirProfessorAsync();
-        btnDiscSalvar.Click += async (_, _) => await InserirDisciplinaAsync();
+        btnAlunoSalvar.Click += async (_, _) => await InserirAsync("Aluno");
+        btnProfSalvar.Click += async (_, _) => await InserirAsync("Professor");
+        btnDiscSalvar.Click += async (_, _) => await InserirAsync("Disciplina");
         cmbDisciplinaSelecionada.SelectedIndexChanged += async (_, _) => await CarregarVinculosDisciplinaAsync();
         btnIncluirAluno.Click += async (_, _) => await IncluirAlunoAsync();
         btnIncluirProfessor.Click += async (_, _) => await IncluirProfessorAsync();
+        btnAlunoNovo.Click += (_, _) => PrepararNovo("Aluno");
+        btnProfNovo.Click += (_, _) => PrepararNovo("Professor");
+        btnDiscNovo.Click += (_, _) => PrepararNovo("Disciplina");
+        gradeAlunos.CellClick += (_, e) => SelecionarRegistro("Aluno", gradeAlunos, e);
+        gradeProfessores.CellClick += (_, e) => SelecionarRegistro("Professor", gradeProfessores, e);
+        gradeDisciplinas.CellClick += (_, e) => SelecionarRegistro("Disciplina", gradeDisciplinas, e);
     }
 
     private async Task CarregarInicio()
@@ -71,116 +81,96 @@ public partial class TelaInicialForm : Form
         }
     }
 
-    private async Task CarregarAlunosAsync()
+    private async Task CarregarAsync(string carregar)
     {
-        const string sql = """
+        if (carregar == "Alunos")
+        {
+            const string sql = """
         SELECT IdAluno, Matricula, Nome, DataNascimento, Email
         FROM Aluno
         ORDER BY IdAluno;
         """;
 
-        try
-        {
-            using var conexao = new MySqlConnection(ConnectionString);
-            await conexao.OpenAsync();
+            try
+            {
+                using var conexao = new MySqlConnection(ConnectionString);
+                await conexao.OpenAsync();
 
-            using var comando = new MySqlCommand(sql, conexao);
-            using var leitor = await comando.ExecuteReaderAsync();
+                using var comando = new MySqlCommand(sql, conexao);
+                using var leitor = await comando.ExecuteReaderAsync();
 
-            var tabela = new System.Data.DataTable();
-            tabela.Load(leitor);
+                var tabela = new System.Data.DataTable();
+                tabela.Load(leitor);
 
-            gradeAlunos.AutoGenerateColumns = true;
-            gradeAlunos.DataSource = tabela;
+                gradeAlunos.AutoGenerateColumns = true;
+                gradeAlunos.DataSource = tabela;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Erro ao carregar alunos: {ex.Message}", "Erro", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
-        catch (Exception ex)
+        else if (carregar == "Professores")
         {
-            MessageBox.Show($"Erro ao carregar alunos: {ex.Message}", "Erro", MessageBoxButtons.OK, MessageBoxIcon.Error);
-        }
-    }
-
-    private async Task CarregarProfessoresAsync()
-    {
-        const string sql = """
+            const string sql = """
         SELECT IdProfessor, IdentificacaoFuncional, Nome, Email, AreaAtuacao
         FROM Professor
         ORDER BY IdProfessor;
         """;
 
-        try
-        {
-            using var conexao = new MySqlConnection(ConnectionString);
-            await conexao.OpenAsync();
+            try
+            {
+                using var conexao = new MySqlConnection(ConnectionString);
+                await conexao.OpenAsync();
 
-            using var comando = new MySqlCommand(sql, conexao);
-            using var leitor = await comando.ExecuteReaderAsync();
+                using var comando = new MySqlCommand(sql, conexao);
+                using var leitor = await comando.ExecuteReaderAsync();
 
-            var tabela = new System.Data.DataTable();
-            tabela.Load(leitor);
+                var tabela = new System.Data.DataTable();
+                tabela.Load(leitor);
 
-            gradeProfessores.AutoGenerateColumns = true;
-            gradeProfessores.DataSource = tabela;
+                gradeProfessores.AutoGenerateColumns = true;
+                gradeProfessores.DataSource = tabela;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Erro ao carregar professores: {ex.Message}", "Erro", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
-        catch (Exception ex)
+        else if (carregar == "Disciplinas")
         {
-            MessageBox.Show($"Erro ao carregar professores: {ex.Message}", "Erro", MessageBoxButtons.OK, MessageBoxIcon.Error);
-        }
-    }
-
-    private async Task CarregarDisciplinasAsync()
-    {
-        const string sql = """
+            const string sql = """
         SELECT IdDisciplina, Codigo, Nome, CargaHoraria
         FROM Disciplina
         ORDER BY IdDisciplina;
         """;
 
-        try
-        {
-            using var conexao = new MySqlConnection(ConnectionString);
-            await conexao.OpenAsync();
+            try
+            {
+                using var conexao = new MySqlConnection(ConnectionString);
+                await conexao.OpenAsync();
 
-            using var comando = new MySqlCommand(sql, conexao);
-            using var leitor = await comando.ExecuteReaderAsync();
+                using var comando = new MySqlCommand(sql, conexao);
+                using var leitor = await comando.ExecuteReaderAsync();
 
-            var tabela = new System.Data.DataTable();
-            tabela.Load(leitor);
+                var tabela = new System.Data.DataTable();
+                tabela.Load(leitor);
 
-            gradeDisciplinas.AutoGenerateColumns = true;
-            gradeDisciplinas.DataSource = tabela;
+                gradeDisciplinas.AutoGenerateColumns = true;
+                gradeDisciplinas.DataSource = tabela;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Erro ao carregar professores: {ex.Message}", "Erro", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
-        catch (Exception ex)
-        {
-            MessageBox.Show($"Erro ao carregar professores: {ex.Message}", "Erro", MessageBoxButtons.OK, MessageBoxIcon.Error);
-        }
+        else
+            MessageBox.Show("Erro ao carregar dados...");
     }
-
-    private async Task InserirAlunoAsync()
+    private void PrepararNovo(string tipo)
     {
-        string matricula = txtAlunoMatricula.Text.Trim();
-        string nome = txtAlunoNome.Text.Trim();
-        DateTime dataNascimento = dtpAlunoNascimento.Value.Date;
-        string email = txtAlunoEmail.Text.Trim();
-
-        const string sql = """
-        INSERT INTO Aluno (Matricula, Nome, DataNascimento, Email)
-        VALUES (@Matricula, @Nome, @DataNascimento, @Email);
-        """;
-
-        try
+        if (tipo == "Aluno")
         {
-            using var conexao = new MySqlConnection(ConnectionString);
-            await conexao.OpenAsync();
-
-            using var comando = new MySqlCommand(sql, conexao);
-            comando.Parameters.AddWithValue("@Matricula", matricula);
-            comando.Parameters.AddWithValue("@Nome", nome);
-            comando.Parameters.Add("@DataNascimento", MySqlDbType.Date).Value = dataNascimento;
-            comando.Parameters.AddWithValue("@Email", email);
-
-            await comando.ExecuteNonQueryAsync();
-            await CarregarAlunosAsync();
-
             txtAlunoNome.Clear();
             txtAlunoMatricula.Clear();
             dtpAlunoNascimento.Value = DateTime.Today;
@@ -190,38 +180,8 @@ public partial class TelaInicialForm : Form
             btnAlunoExcluir.Enabled = false;
             txtAlunoNome.Focus();
         }
-        catch (Exception ex)
+        else if (tipo == "Professor")
         {
-            MessageBox.Show($"Erro ao inserir aluno: {ex.Message}");
-        }
-    }
-
-    private async Task InserirProfessorAsync()
-    {
-        string idFuncional = txtProfId.Text.Trim();
-        string nome = txtProfNome.Text.Trim();
-        string email = txtProfEmail.Text.Trim();
-        string areaAtuacao = txtProfArea.Text.Trim();
-
-        const string sql = """
-        INSERT INTO Professor (IdentificacaoFuncional, Nome, Email, AreaAtuacao)
-        VALUES (@IdentificacaoFuncional, @Nome, @Email, @AreaAtuacao);
-        """;
-
-        try
-        {
-            using var conexao = new MySqlConnection(ConnectionString);
-            await conexao.OpenAsync();
-
-            using var comando = new MySqlCommand(sql, conexao);
-            comando.Parameters.AddWithValue("@IdentificacaoFuncional", idFuncional);
-            comando.Parameters.AddWithValue("@Nome", nome);
-            comando.Parameters.AddWithValue("@Email", email);
-            comando.Parameters.AddWithValue("@AreaAtuacao", areaAtuacao);
-
-            await comando.ExecuteNonQueryAsync();
-            await CarregarProfessoresAsync();
-
             txtProfId.Clear();
             txtProfNome.Clear();
             txtProfEmail.Clear();
@@ -231,43 +191,8 @@ public partial class TelaInicialForm : Form
             btnProfExcluir.Enabled = false;
             txtProfNome.Focus();
         }
-        catch (Exception ex)
+        else if (tipo == "Disciplina")
         {
-            MessageBox.Show($"Erro ao inserir professor: {ex.Message}");
-        }
-    }
-
-    private async Task InserirDisciplinaAsync()
-    {
-        string codigo = txtDiscCodigo.Text.Trim();
-        string nome = txtDiscNome.Text.Trim();
-        string cargaTexto = txtDiscCargaHoraria.Text.Trim();
-
-        if (!int.TryParse(cargaTexto, out int cargaHoraria) || cargaHoraria <= 0)
-        {
-            MessageBox.Show("Informe uma carga horária válida (número maior que zero).");
-            txtDiscCargaHoraria.Focus();
-            return;
-        }
-
-        const string sql = """
-        INSERT INTO Disciplina (Codigo, Nome, CargaHoraria)
-        VALUES (@Codigo, @Nome, @CargaHoraria);
-        """;
-
-        try
-        {
-            using var conexao = new MySqlConnection(ConnectionString);
-            await conexao.OpenAsync();
-
-            using var comando = new MySqlCommand(sql, conexao);
-            comando.Parameters.AddWithValue("@Codigo", codigo);
-            comando.Parameters.AddWithValue("@Nome", nome);
-            comando.Parameters.AddWithValue("@CargaHoraria", cargaHoraria);
-
-            await comando.ExecuteNonQueryAsync();
-            await CarregarDisciplinasAsync();
-
             txtDiscCodigo.Clear();
             txtDiscNome.Clear();
             txtDiscCargaHoraria.Clear();
@@ -276,9 +201,115 @@ public partial class TelaInicialForm : Form
             btnDiscExcluir.Enabled = false;
             txtDiscCodigo.Focus();
         }
-        catch (Exception ex)
+
+    }
+
+    private async Task InserirAsync(string inserir)
+    {
+        if (inserir == "Aluno")
         {
-            MessageBox.Show($"Erro ao inserir disciplina: {ex.Message}");
+            string matricula = txtAlunoMatricula.Text.Trim();
+            string nome = txtAlunoNome.Text.Trim();
+            DateTime dataNascimento = dtpAlunoNascimento.Value.Date;
+            string email = txtAlunoEmail.Text.Trim();
+
+            const string sql = """
+        INSERT INTO Aluno (Matricula, Nome, DataNascimento, Email)
+        VALUES (@Matricula, @Nome, @DataNascimento, @Email);
+        """;
+
+            try
+            {
+                using var conexao = new MySqlConnection(ConnectionString);
+                await conexao.OpenAsync();
+
+                using var comando = new MySqlCommand(sql, conexao);
+                comando.Parameters.AddWithValue("@Matricula", matricula);
+                comando.Parameters.AddWithValue("@Nome", nome);
+                comando.Parameters.Add("@DataNascimento", MySqlDbType.Date).Value = dataNascimento;
+                comando.Parameters.AddWithValue("@Email", email);
+
+                await comando.ExecuteNonQueryAsync();
+                await CarregarAsync("Alunos");
+
+                PrepararNovo("Aluno");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Erro ao inserir aluno: {ex.Message}");
+            }
+        }
+        else if (inserir == "Professor")
+        {
+            string idFuncional = txtProfId.Text.Trim();
+            string nome = txtProfNome.Text.Trim();
+            string email = txtProfEmail.Text.Trim();
+            string areaAtuacao = txtProfArea.Text.Trim();
+
+            const string sql = """
+        INSERT INTO Professor (IdentificacaoFuncional, Nome, Email, AreaAtuacao)
+        VALUES (@IdentificacaoFuncional, @Nome, @Email, @AreaAtuacao);
+        """;
+
+            try
+            {
+                using var conexao = new MySqlConnection(ConnectionString);
+                await conexao.OpenAsync();
+
+                using var comando = new MySqlCommand(sql, conexao);
+                comando.Parameters.AddWithValue("@IdentificacaoFuncional", idFuncional);
+                comando.Parameters.AddWithValue("@Nome", nome);
+                comando.Parameters.AddWithValue("@Email", email);
+                comando.Parameters.AddWithValue("@AreaAtuacao", areaAtuacao);
+
+                await comando.ExecuteNonQueryAsync();
+                await CarregarAsync("Professores");
+
+                PrepararNovo("Professor");
+
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Erro ao inserir professor: {ex.Message}");
+            }
+        }
+        else if (inserir == "Disciplina")
+        {
+            string codigo = txtDiscCodigo.Text.Trim();
+            string nome = txtDiscNome.Text.Trim();
+            string cargaTexto = txtDiscCargaHoraria.Text.Trim();
+
+            if (!int.TryParse(cargaTexto, out int cargaHoraria) || cargaHoraria <= 0)
+            {
+                MessageBox.Show("Informe uma carga horária válida (número maior que zero).");
+                txtDiscCargaHoraria.Focus();
+                return;
+            }
+
+            const string sql = """
+        INSERT INTO Disciplina (Codigo, Nome, CargaHoraria)
+        VALUES (@Codigo, @Nome, @CargaHoraria);
+        """;
+
+            try
+            {
+                using var conexao = new MySqlConnection(ConnectionString);
+                await conexao.OpenAsync();
+
+                using var comando = new MySqlCommand(sql, conexao);
+                comando.Parameters.AddWithValue("@Codigo", codigo);
+                comando.Parameters.AddWithValue("@Nome", nome);
+                comando.Parameters.AddWithValue("@CargaHoraria", cargaHoraria);
+
+                await comando.ExecuteNonQueryAsync();
+                await CarregarAsync("Disciplinas");
+
+                PrepararNovo("Disciplina");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Erro ao inserir disciplina: {ex.Message}");
+            }
         }
     }
 
@@ -500,6 +531,45 @@ public partial class TelaInicialForm : Form
         catch (Exception ex)
         {
             MessageBox.Show($"Erro ao incluir professor: {ex.Message}");
+        }
+    }
+
+    private void SelecionarRegistro(string tipo, DataGridView grade, DataGridViewCellEventArgs args)
+    {
+        if (args.RowIndex < 0)
+            return;
+
+        if (grade.Rows[args.RowIndex].DataBoundItem is not DataRowView linha)
+            return;
+
+        if (tipo == "Aluno")
+        {
+            idAlunoSelecionado = Convert.ToInt32(linha["IdAluno"]);
+            txtAlunoMatricula.Text = linha["Matricula"].ToString() ?? string.Empty;
+            txtAlunoNome.Text = linha["Nome"].ToString() ?? string.Empty;
+            dtpAlunoNascimento.Value = Convert.ToDateTime(linha["DataNascimento"]);
+            txtAlunoEmail.Text = linha["Email"].ToString() ?? string.Empty;
+            btnAlunoSalvar.Text = "Atualizar";
+            btnAlunoExcluir.Enabled = true;
+        }
+        else if (tipo == "Professor")
+        {
+            idProfessorSelecionado = Convert.ToInt32(linha["IdProfessor"]);
+            txtProfId.Text = linha["IdentificacaoFuncional"].ToString() ?? string.Empty;
+            txtProfNome.Text = linha["Nome"].ToString() ?? string.Empty;
+            txtProfEmail.Text = linha["Email"].ToString() ?? string.Empty;
+            txtProfArea.Text = linha["AreaAtuacao"].ToString() ?? string.Empty;
+            btnProfSalvar.Text = "Atualizar";
+            btnProfExcluir.Enabled = true;
+        }
+        else if (tipo == "Disciplina")
+        {
+            idDisciplinaSelecionada = Convert.ToInt32(linha["IdDisciplina"]);
+            txtDiscCodigo.Text = linha["Codigo"].ToString() ?? string.Empty;
+            txtDiscNome.Text = linha["Nome"].ToString() ?? string.Empty;
+            txtDiscCargaHoraria.Text = linha["CargaHoraria"].ToString() ?? string.Empty;
+            btnDiscSalvar.Text = "Atualizar";
+            btnDiscExcluir.Enabled = true;
         }
     }
 

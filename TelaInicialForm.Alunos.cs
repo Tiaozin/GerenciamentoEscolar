@@ -127,7 +127,7 @@ public partial class TelaInicialForm
         container.Controls.Add(TemaIf.CriarTituloSecao("Registros cadastrados"), 0, 0);
         container.Controls.Add(gradeAlunos, 0, 1);
 
-        _ = CarregarAlunosAsync();
+        _ = CarregarAsync("Alunos");
 
         return container;
     }
