@@ -1,6 +1,7 @@
 using MySql.Data.MySqlClient;
 using System.Data;
 using System.Drawing.Printing;
+using System.Net.Mail;
 using System.Text;
 
 namespace GerenciamentoEscolar;
@@ -23,6 +24,22 @@ public partial class TelaInicialForm : Form
         SelecionarAba(AbaAtual.Inicio);
         Shown += async (_, _) => await CarregarInicio();
         ConectarEventos();
+    }
+
+    private static bool EmailValido(string email)
+    {
+        if (string.IsNullOrWhiteSpace(email))
+            return false;
+
+        try
+        {
+            var endereco = new MailAddress(email);
+            return endereco.Address == email && email.Contains('.');
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private void ConectarEventos()
@@ -88,6 +105,10 @@ public partial class TelaInicialForm : Form
             lblValorAlunos.Text = Convert.ToInt32(resAluno).ToString();
             lblValorProfessores.Text = Convert.ToInt32(resProfessor).ToString();
             lblValorDisciplinas.Text = Convert.ToInt32(resDisciplina).ToString();
+        }
+        catch (MySqlException ex)
+        {
+            MessageBox.Show($"Erro de banco ao carregar visão geral: {ex.Message}");
         }
         catch (Exception ex)
         {
@@ -180,7 +201,7 @@ public partial class TelaInicialForm : Form
         }
         else
         {
-            MessageBox.Show("Erro ao carregar dados...");
+            MessageBox.Show("Tipo de consulta inválido.");
         }
     }
 
@@ -233,6 +254,19 @@ public partial class TelaInicialForm : Form
             DateTime dataNascimento = dtpAlunoNascimento.Value.Date;
             string email = txtAlunoEmail.Text.Trim();
 
+            if (string.IsNullOrWhiteSpace(matricula) || string.IsNullOrWhiteSpace(nome))
+            {
+                MessageBox.Show("Preencha matrícula e nome do aluno.");
+                return;
+            }
+
+            if (!EmailValido(email))
+            {
+                MessageBox.Show("Informe um e-mail válido para o aluno.");
+                txtAlunoEmail.Focus();
+                return;
+            }
+
             const string sql = """
             INSERT INTO Aluno (Matricula, Nome, DataNascimento, Email)
             VALUES (@Matricula, @Nome, @DataNascimento, @Email);
@@ -269,6 +303,19 @@ public partial class TelaInicialForm : Form
             string email = txtProfEmail.Text.Trim();
             string areaAtuacao = txtProfArea.Text.Trim();
 
+            if (string.IsNullOrWhiteSpace(idFuncional) || string.IsNullOrWhiteSpace(nome))
+            {
+                MessageBox.Show("Preencha a identificação funcional e o nome do professor.");
+                return;
+            }
+
+            if (!EmailValido(email))
+            {
+                MessageBox.Show("Informe um e-mail válido para o professor.");
+                txtProfEmail.Focus();
+                return;
+            }
+
             const string sql = """
             INSERT INTO Professor (IdentificacaoFuncional, Nome, Email, AreaAtuacao)
             VALUES (@IdentificacaoFuncional, @Nome, @Email, @AreaAtuacao);
@@ -303,6 +350,12 @@ public partial class TelaInicialForm : Form
             string codigo = txtDiscCodigo.Text.Trim();
             string nome = txtDiscNome.Text.Trim();
             string cargaTexto = txtDiscCargaHoraria.Text.Trim();
+
+            if (string.IsNullOrWhiteSpace(codigo) || string.IsNullOrWhiteSpace(nome))
+            {
+                MessageBox.Show("Preencha código e nome da disciplina.");
+                return;
+            }
 
             if (!int.TryParse(cargaTexto, out int cargaHoraria) || cargaHoraria <= 0)
             {
@@ -640,12 +693,13 @@ public partial class TelaInicialForm : Form
                 await CarregarAsync("Alunos");
                 PrepararNovo("Aluno");
             }
+            catch (MySqlException ex) when (ex.Number == 1451)
+            {
+                MessageBox.Show("Não é possível excluir: o aluno está matriculado em uma disciplina.");
+            }
             catch (Exception ex)
             {
-                if (ex.Message.Contains("foreign key constraint fails", StringComparison.OrdinalIgnoreCase))
-                    MessageBox.Show("Não é possível excluir: o aluno está matriculado em uma disciplina.");
-                else
-                    MessageBox.Show($"Erro ao excluir aluno: {ex.Message}");
+                MessageBox.Show($"Erro ao excluir aluno: {ex.Message}");
             }
         }
         else if (excluir == "Professor")
@@ -680,12 +734,13 @@ public partial class TelaInicialForm : Form
                 await CarregarAsync("Professores");
                 PrepararNovo("Professor");
             }
+            catch (MySqlException ex) when (ex.Number == 1451)
+            {
+                MessageBox.Show("Não é possível excluir: o professor está vinculado a uma disciplina.");
+            }
             catch (Exception ex)
             {
-                if (ex.Message.Contains("foreign key constraint fails", StringComparison.OrdinalIgnoreCase))
-                    MessageBox.Show("Não é possível excluir: o professor está vinculado a uma disciplina.");
-                else
-                    MessageBox.Show($"Erro ao excluir professor: {ex.Message}");
+                MessageBox.Show($"Erro ao excluir professor: {ex.Message}");
             }
         }
         else if (excluir == "Disciplina")
@@ -720,12 +775,13 @@ public partial class TelaInicialForm : Form
                 await CarregarAsync("Disciplinas");
                 PrepararNovo("Disciplina");
             }
+            catch (MySqlException ex) when (ex.Number == 1451)
+            {
+                MessageBox.Show("Não é possível excluir: a disciplina possui alunos matriculados ou professores vinculados.");
+            }
             catch (Exception ex)
             {
-                if (ex.Message.Contains("foreign key constraint fails", StringComparison.OrdinalIgnoreCase))
-                    MessageBox.Show("Não é possível excluir: a disciplina possui alunos matriculados ou professores vinculados.");
-                else
-                    MessageBox.Show($"Erro ao excluir disciplina: {ex.Message}");
+                MessageBox.Show($"Erro ao excluir disciplina: {ex.Message}");
             }
         }
     }
@@ -827,6 +883,19 @@ public partial class TelaInicialForm : Form
             DateTime dataNascimento = dtpAlunoNascimento.Value.Date;
             string email = txtAlunoEmail.Text.Trim();
 
+            if (string.IsNullOrWhiteSpace(matricula) || string.IsNullOrWhiteSpace(nome))
+            {
+                MessageBox.Show("Preencha matrícula e nome do aluno.");
+                return;
+            }
+
+            if (!EmailValido(email))
+            {
+                MessageBox.Show("Informe um e-mail válido para o aluno.");
+                txtAlunoEmail.Focus();
+                return;
+            }
+
             const string sql = """
             UPDATE Aluno
             SET Matricula = @Matricula,
@@ -871,6 +940,19 @@ public partial class TelaInicialForm : Form
             string email = txtProfEmail.Text.Trim();
             string areaAtuacao = txtProfArea.Text.Trim();
 
+            if (string.IsNullOrWhiteSpace(idFuncional) || string.IsNullOrWhiteSpace(nome))
+            {
+                MessageBox.Show("Preencha a identificação funcional e o nome do professor.");
+                return;
+            }
+
+            if (!EmailValido(email))
+            {
+                MessageBox.Show("Informe um e-mail válido para o professor.");
+                txtProfEmail.Focus();
+                return;
+            }
+
             const string sql = """
             UPDATE Professor
             SET IdentificacaoFuncional = @IdentificacaoFuncional,
@@ -913,6 +995,12 @@ public partial class TelaInicialForm : Form
             string codigo = txtDiscCodigo.Text.Trim();
             string nome = txtDiscNome.Text.Trim();
             string cargaTexto = txtDiscCargaHoraria.Text.Trim();
+
+            if (string.IsNullOrWhiteSpace(codigo) || string.IsNullOrWhiteSpace(nome))
+            {
+                MessageBox.Show("Preencha código e nome da disciplina.");
+                return;
+            }
 
             if (!int.TryParse(cargaTexto, out int cargaHoraria) || cargaHoraria <= 0)
             {
@@ -1117,6 +1205,14 @@ public partial class TelaInicialForm : Form
             File.WriteAllLines(dialog.FileName, linhas, new UTF8Encoding(true));
             MessageBox.Show("Relatório exportado com sucesso.");
         }
+        catch (UnauthorizedAccessException)
+        {
+            MessageBox.Show("Sem permissão para salvar o arquivo nesse local.");
+        }
+        catch (IOException)
+        {
+            MessageBox.Show("Não foi possível salvar o CSV. Verifique se o arquivo não está aberto em outro programa.");
+        }
         catch (Exception ex)
         {
             MessageBox.Show($"Erro ao exportar relatório: {ex.Message}");
@@ -1131,51 +1227,58 @@ public partial class TelaInicialForm : Form
             return;
         }
 
-        int linhaAtual = 0;
-        var doc = new PrintDocument();
-
-        doc.BeginPrint += (_, _) => linhaAtual = 0;
-
-        doc.PrintPage += (_, e) =>
+        try
         {
-            using var fonteTitulo = new Font("Segoe UI", 13F, FontStyle.Bold);
-            using var fonteTexto = new Font("Segoe UI", 9F);
+            int linhaAtual = 0;
+            var doc = new PrintDocument();
 
-            float y = e.MarginBounds.Top;
-            e.Graphics?.DrawString(lblPreviaTitulo.Text, fonteTitulo, Brushes.Black, e.MarginBounds.Left, y);
-            y += 32;
+            doc.BeginPrint += (_, _) => linhaAtual = 0;
 
-            while (linhaAtual < gradeRelatorio.Rows.Count)
+            doc.PrintPage += (_, e) =>
             {
-                var row = gradeRelatorio.Rows[linhaAtual];
-                if (row.IsNewRow)
+                using var fonteTitulo = new Font("Segoe UI", 13F, FontStyle.Bold);
+                using var fonteTexto = new Font("Segoe UI", 9F);
+
+                float y = e.MarginBounds.Top;
+                e.Graphics?.DrawString(lblPreviaTitulo.Text, fonteTitulo, Brushes.Black, e.MarginBounds.Left, y);
+                y += 32;
+
+                while (linhaAtual < gradeRelatorio.Rows.Count)
                 {
+                    var row = gradeRelatorio.Rows[linhaAtual];
+                    if (row.IsNewRow)
+                    {
+                        linhaAtual++;
+                        continue;
+                    }
+
+                    var partes = new List<string>();
+                    foreach (DataGridViewColumn col in gradeRelatorio.Columns)
+                    {
+                        if (!col.Visible) continue;
+                        partes.Add($"{col.HeaderText}: {row.Cells[col.Index].Value}");
+                    }
+
+                    e.Graphics?.DrawString(string.Join(" | ", partes), fonteTexto, Brushes.Black, e.MarginBounds.Left, y);
+                    y += 22;
                     linhaAtual++;
-                    continue;
+
+                    if (y + 22 > e.MarginBounds.Bottom)
+                    {
+                        e.HasMorePages = true;
+                        return;
+                    }
                 }
 
-                var partes = new List<string>();
-                foreach (DataGridViewColumn col in gradeRelatorio.Columns)
-                {
-                    if (!col.Visible) continue;
-                    partes.Add($"{col.HeaderText}: {row.Cells[col.Index].Value}");
-                }
+                e.HasMorePages = false;
+            };
 
-                e.Graphics?.DrawString(string.Join(" | ", partes), fonteTexto, Brushes.Black, e.MarginBounds.Left, y);
-                y += 22;
-                linhaAtual++;
-
-                if (y + 22 > e.MarginBounds.Bottom)
-                {
-                    e.HasMorePages = true;
-                    return;
-                }
-            }
-
-            e.HasMorePages = false;
-        };
-
-        using var preview = new PrintPreviewDialog { Document = doc };
-        preview.ShowDialog();
+            using var preview = new PrintPreviewDialog { Document = doc };
+            preview.ShowDialog();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Erro ao preparar impressão: {ex.Message}");
+        }
     }
 }
