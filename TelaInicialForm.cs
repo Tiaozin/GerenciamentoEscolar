@@ -15,7 +15,7 @@ public partial class TelaInicialForm : Form
 
     private const string ConnectionString =
         "Server=localhost;Port=3306;Database=gerenciamentoescolar;" +
-        "User ID=app_inscricoes;Password=root;";
+        "User ID=app_gerenciamento;Password=1234;";
 
     public TelaInicialForm()
     {
